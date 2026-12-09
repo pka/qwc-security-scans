@@ -1,0 +1,1 @@
+# QWC security information collection
