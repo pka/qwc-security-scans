@@ -1,0 +1,237 @@
+import argparse
+import re
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+CONFIG_FILE = Path(__file__).parent / "config.yml"
+REPORT_DIR = Path(__file__).parent / "reports"
+SUMMARY_FILE = REPORT_DIR / "summaries.json"
+MARKDOWN_FILE = REPORT_DIR / "summaries.md"
+HTML_TEMPLATE = Path(__file__).parent / "html.tpl"
+
+SEVERITY_ICONS = {
+    "CRITICAL": "🔴",
+    "HIGH": "🟠",
+    "MEDIUM": "🟡",
+    "LOW": "🔵",
+    "NONE": "🟢",
+    "ERROR": "⚠️",
+}
+
+
+def error_summary(error: str) -> dict:
+    return {
+        "max_severity": "ERROR",
+        "scanned_at": None,
+        "critical": 0,
+        "high": 0,
+        "warn": 0,
+        "medium": 0,
+        "low": 0,
+        "total": 0,
+        "findings": [],
+        "error": error,
+    }
+
+
+def summarize(report_file: Path) -> dict:
+    report = json.loads(report_file.read_text())
+
+    critical = 0
+    high = 0
+    medium = 0
+    low = 0
+    findings = []
+
+    for result in report.get("Results", []):
+        for vuln in result.get("Vulnerabilities", []) or []:
+            severity = (vuln.get("Severity") or "").upper()
+
+            if severity == "CRITICAL":
+                critical += 1
+            elif severity == "HIGH":
+                high += 1
+            elif severity == "MEDIUM":
+                medium += 1
+            elif severity == "LOW":
+                low += 1
+
+            findings.append({
+                "Severity": severity,
+                "Package": vuln.get("PkgName", ""),
+                "CVE": vuln.get("VulnerabilityID", ""),
+                "Installed": vuln.get("InstalledVersion", ""),
+                "Fixed": vuln.get("FixedVersion", ""),
+                "Title": vuln.get("Title", ""),
+                "Description": vuln.get("Description", ""),
+                "PrimaryURL": vuln.get("PrimaryURL", ""),
+            })
+
+    warn = medium + low
+    total = critical + high + warn
+    max_severity = next(
+        (
+            name
+            for name, count in (
+                ("CRITICAL", critical),
+                ("HIGH", high),
+                ("MEDIUM", medium),
+                ("LOW", low),
+            )
+            if count > 0
+        ),
+        "NONE",
+    )
+
+    return {
+        "max_severity": max_severity,
+        "scanned_at": report.get("CreatedAt"),
+        "critical": critical,
+        "high": high,
+        "warn": warn,
+        "medium": medium,
+        "low": low,
+        "total": total,
+        "findings": findings,
+    }
+
+
+def md_escape(value) -> str:
+    return str(value or "").replace("|", "\\|").replace("\n", " ")
+
+
+def format_timestamp(value: str | None) -> str:
+    # Trivy writes RFC 3339 with nanoseconds, e.g. 2026-12-10T14:03:21.123456789+01:00
+    return value[:16].replace("T", " ") if value else "–"
+
+
+def docker_hub_url(image: str, version: str) -> str:
+    if "/" in image:
+        return f"https://hub.docker.com/r/{image}?tag={version}"
+    return f"https://hub.docker.com/_/{image}/tags?name={version}"
+
+
+def render_markdown(summaries: list[dict], tables: dict[str, Path]) -> str:
+    legend = " · ".join(f"{icon} {name}" for name, icon in SEVERITY_ICONS.items())
+    lines = ["# Vulnerability Summary", "", legend, ""]
+
+    lines += [
+        "| Image | Version | Max severity | Critical | High | Medium | Low | Total | Scanned | Details |",
+        "|---|---|:---:|---:|---:|---:|---:|---:|---|---|",
+    ]
+    for s in summaries:
+        table = tables.get(f"{s['image']}:{s['version']}")
+        details = f"[report]({table.name})" if table else "–"
+        lines.append(
+            f"| {md_escape(s['name'])} "
+            f"| [{md_escape(s['version'])}]({docker_hub_url(s['image'], s['version'])}) "
+            f"| {SEVERITY_ICONS.get(s['max_severity'], s['max_severity'])} | {s['critical']} | {s['high']} "
+            f"| {s['medium']} | {s['low']} | {s['total']} "
+            f"| {format_timestamp(s['scanned_at'])} | {details} |"
+        )
+    lines.append("")
+    lines += [f"[{SUMMARY_FILE.name}]({SUMMARY_FILE.name})", ""]
+
+    return "\n".join(lines)
+
+
+def report_path(url: str) -> Path:
+    safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", url)
+    return REPORT_DIR / f"{safe_name}.json"
+
+
+def scan(url: str) -> bool:
+    output = report_path(url)
+    print(f"Scanning {url} -> {output}")
+    result = subprocess.run(
+        ["trivy", "image", "--format", "json", "--output", str(output), url]
+    )
+    if result.returncode != 0:
+        print(f"Scan failed for {url} (exit code {result.returncode})", file=sys.stderr)
+        return False
+    return True
+
+
+def write_table(url: str, report: Path) -> Path | None:
+    html_file = report.with_suffix(".html")
+    result = subprocess.run(
+        [
+            "trivy", "convert",
+            "--format", "template",
+            "--template", f"@{HTML_TEMPLATE}",
+            "--output", str(html_file),
+            str(report),
+        ]
+    )
+    if result.returncode != 0:
+        print(f"HTML conversion failed for {url}", file=sys.stderr)
+        return None
+    return html_file
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Scan images from config.yml with trivy and write summaries."
+    )
+    parser.add_argument(
+        "--no-scan",
+        action="store_true",
+        help="skip trivy and summarize the existing JSON reports only",
+    )
+    return parser.parse_args()
+
+
+def main() -> int:
+    args = parse_args()
+    config = yaml.safe_load(CONFIG_FILE.read_text())
+    images = config.get("images") or []
+
+    REPORT_DIR.mkdir(exist_ok=True)
+
+    summaries = []
+    tables = {}
+    failed = False
+    for image in images:
+        for version in image.get("versions") or []:
+            url = f"{image['image']}:{version}"
+            report = report_path(url)
+            if args.no_scan:
+                if report.exists():
+                    summary = summarize(report)
+                else:
+                    print(f"No report found for {url}: {report}", file=sys.stderr)
+                    failed = True
+                    summary = error_summary("report not found")
+            elif scan(url):
+                summary = summarize(report)
+            else:
+                failed = True
+                summary = error_summary("trivy scan failed")
+            if "error" not in summary:
+                table = write_table(url, report)
+                if table:
+                    tables[url] = table
+            summaries.append(
+                {
+                    "name": image.get("name", image["image"]),
+                    "image": image["image"],
+                    "version": version,
+                    **summary,
+                }
+            )
+
+    SUMMARY_FILE.write_text(json.dumps(summaries, indent=2, ensure_ascii=False))
+    print(f"Wrote {len(summaries)} summaries -> {SUMMARY_FILE}")
+
+    MARKDOWN_FILE.write_text(render_markdown(summaries, tables))
+    print(f"Wrote markdown summary -> {MARKDOWN_FILE}")
+
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

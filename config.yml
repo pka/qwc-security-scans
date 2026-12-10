@@ -1,0 +1,19 @@
+images:
+  - name: qwc-uwsgi-base
+    image: sourcepole/qwc-uwsgi-base
+    versions:
+      - ubuntu-latest
+      - ubuntu-latest-2026-lts
+      - alpine-latest
+      - alpine-latest-2026-lts
+  # - name: qwc-qgis-server
+  #   image: sourcepole/qwc-qgis-server
+  #   versions:
+  #     - dev
+  #     - 4.5-dev
+  #     - latest-4
+  - name: qwc-ogc-service
+    image: sourcepole/qwc-ogc-service
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
