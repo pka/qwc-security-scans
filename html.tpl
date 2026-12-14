@@ -30,13 +30,13 @@
         font-weight: bold;
         color: #fafafa;
       }
-      .severity-LOW .severity { background-color: #5fbb31; }
-      .severity-MEDIUM .severity { background-color: #e9c600; }
+      .severity-LOW .severity { background-color: #6cb8f2; }
+      .severity-MEDIUM .severity { background-color: #1f6fd0; }
       .severity-HIGH .severity { background-color: #ff8800; }
       .severity-CRITICAL .severity { background-color: #e40000; }
       .severity-UNKNOWN .severity { background-color: #747474; }
-      .severity-LOW { background-color: #5fbb3160; }
-      .severity-MEDIUM { background-color: #e9c60060; }
+      .severity-LOW { background-color: #6cb8f260; }
+      .severity-MEDIUM { background-color: #1f6fd060; }
       .severity-HIGH { background-color: #ff880060; }
       .severity-CRITICAL { background-color: #e4000060; }
       .severity-UNKNOWN { background-color: #74747460; }

@@ -17,8 +17,8 @@ HTML_TEMPLATE = Path(__file__).parent / "html.tpl"
 SEVERITY_ICONS = {
     "CRITICAL": "🔴",
     "HIGH": "🟠",
-    "MEDIUM": "🟡",
-    "LOW": "🔵",
+    "MEDIUM": "🔵",
+    "LOW": "⚪",
     "NONE": "🟢",
     "ERROR": "⚠️",
 }
