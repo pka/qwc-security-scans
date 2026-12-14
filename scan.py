@@ -12,6 +12,8 @@ CONFIG_FILE = Path(__file__).parent / "config.yml"
 REPORT_DIR = Path(__file__).parent / "reports"
 SUMMARY_FILE = REPORT_DIR / "summaries.json"
 MARKDOWN_FILE = REPORT_DIR / "summaries.md"
+# Base path for links in summaries.md, relative to the place where it is viewed
+LINK_BASE = f"{REPORT_DIR.name}/"
 HTML_TEMPLATE = Path(__file__).parent / "html.tpl"
 
 SEVERITY_ICONS = {
@@ -169,7 +171,7 @@ def render_markdown(
         lines += render_table(rows, tables)
         lines.append("")
 
-    lines += [f"[{SUMMARY_FILE.name}]({SUMMARY_FILE.name})", ""]
+    lines += [f"[{SUMMARY_FILE.name}]({LINK_BASE}{SUMMARY_FILE.name})", ""]
     return "\n".join(lines)
 
 
@@ -180,7 +182,7 @@ def render_table(summaries: list[dict], tables: dict[str, Path]) -> list[str]:
     ]
     for s in summaries:
         table = tables.get(f"{s['image']}:{s['version']}")
-        details = f"[report]({table.name})" if table else "–"
+        details = f"[report]({LINK_BASE}{table.name})" if table else "–"
         pkgs = s.get("packages", {})
         counts = {
             key: count_with_tooltip(s[key], pkgs.get(key.upper(), []))

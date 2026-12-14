@@ -1,7 +1,7 @@
 _default:
     just --list
 
-start:
+scan:
     uv run scan.py
 
 summary:
@@ -13,11 +13,26 @@ query image="sourcepole/qwc-uwsgi-base" version="ubuntu-latest":
 md:
     uv run scan.py --markdown-only
 
-html:
-    pandoc reports/summaries.md --standalone --metadata pagetitle="Vulnerability Summary" -o reports/summaries.html
+publish:
+    cp reports/summaries.md docs/image-scans.md
+    mkdir -p docs/reports
+    cp reports/*.html docs/reports/
+    cp reports/summaries.json docs/reports/summaries.json
 
-scan image="python:3.4-alpine":
+scan-image image="python:3.4-alpine":
     trivy image {{ image }}
 
 scan-short image="python:3.4-alpine":
     trivy image --severity HIGH,CRITICAL --list-all-pkgs=false --table-mode summary -f table {{ image }}
+
+# Serve documentation
+serve:
+    uv run zensical serve --open
+
+# Build HTML
+build:
+    uv run zensical build --clean
+
+# Update all dependencies
+update:
+    uv sync --upgrade

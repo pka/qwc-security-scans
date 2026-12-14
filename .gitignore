@@ -10,3 +10,7 @@ wheels/
 .venv
 
 /reports
+
+# Zensical
+/site
+/trace.json
