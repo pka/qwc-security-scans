@@ -1,19 +1,97 @@
 images:
-  - name: qwc-uwsgi-base
-    image: sourcepole/qwc-uwsgi-base
+  - image: sourcepole/qwc-uwsgi-base
     versions:
       - ubuntu-latest
       - ubuntu-latest-2026-lts
       - alpine-latest
       - alpine-latest-2026-lts
-  # - name: qwc-qgis-server
-  #   image: sourcepole/qwc-qgis-server
-  #   versions:
-  #     - dev
-  #     - 4.5-dev
-  #     - latest-4
-  - name: qwc-ogc-service
-    image: sourcepole/qwc-ogc-service
+  - image: sourcepole/qwc-qgis-server
+    versions:
+      - latest-4
+      # - dev
+      # - 4.5-dev
+      - 3.44
+  - image: sourcepole/qwc-ogc-service
     versions:
       - latest-2026-lts
       - latest-2025-lts
+  - image: sourcepole/qwc-base-db-migrate
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
+  - image: sourcepole/qwc-config-generator
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
+  - image: sourcepole/qwc-admin-gui
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
+  - image: sourcepole/qwc-db-auth
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
+  - image: sourcepole/qwc-oidc-auth
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
+  - image: sourcepole/qwc-data-service
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
+  - image: sourcepole/qwc-document-service
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
+  - image: sourcepole/qwc-elevation-service
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
+  - image: sourcepole/qwc-feature-info-service
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
+  - image: sourcepole/qwc-fulltext-search-service
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
+  - image: solr
+    versions:
+      - 8.11-slim
+  - image: sourcepole/qwc-legend-service
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
+  - image: sourcepole/qwc-mapinfo-service
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
+  - image: sourcepole/qwc-map-viewer
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
+  - image: sourcepole/qwc-ogc-service
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
+  - image: sourcepole/qwc-permalink-service
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
+  - image: sourcepole/qwc-print-service
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
+  - image: docker.io/sourcepole/qwc-3d-tile-info-service
+    versions:
+      - latest-2026-lts
+  - image: sourcepole/qwc-registration-gui
+    versions:
+      - latest-2026-lts
+      - latest-2025-lts
+  - image: sourcepole/qwc-oblique-imagery-service
+    versions:
+      - latest-2026-lts
+  - image: nginx
+    versions:
+      - 1.29
