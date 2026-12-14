@@ -1,0 +1,55 @@
+image: docker:24.0.5
+
+variables:
+  # disable TLS for Docker
+  DOCKER_TLS_CERTDIR: ""
+
+services:
+  # https://docs.gitlab.com/ee/ci/services/#how-services-are-linked-to-the-job
+  - docker:24.0.5-dind
+
+stages:
+  - build
+  - deploy
+
+scan:
+  stage: build
+  script:
+    - apk add curl
+    - curl -sfL https://raw.githubusercontent.com/aquasecurity/trivy/main/contrib/install.sh | sh -s -- -b /usr/local/bin v0.77.0
+
+    - apk add python3
+    - python -m ensurepip --upgrade
+    - pip3 install uv
+
+    - uv sync --frozen
+    - uv run scan.py
+  artifacts:
+    paths:
+      - reports/
+    expire_in: 1 week
+    when: always
+
+create-pages:
+  stage: deploy
+  needs:
+    - job: scan
+      artifacts: true
+  script:
+    - apk add python3
+    - python -m ensurepip --upgrade
+    - pip3 install uv
+
+    - cp reports/summaries.md docs/image-scans.md
+    - mkdir -p docs/reports
+    - cp reports/*.html docs/reports/
+    - cp reports/summaries.json docs/reports/summaries.json
+
+    - uv sync --frozen
+    - uv run zensical build --clean
+    - echo "The site will be deployed to $CI_PAGES_URL"
+  pages:
+    publish: site
+  rules:
+    # only on push to default branch
+    - if: $CI_COMMIT_REF_NAME == $CI_DEFAULT_BRANCH
