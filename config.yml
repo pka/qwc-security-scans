@@ -70,10 +70,6 @@ images:
     versions:
       - latest-2026-lts
       - latest-2025-lts
-  - image: sourcepole/qwc-ogc-service
-    versions:
-      - latest-2026-lts
-      - latest-2025-lts
   - image: sourcepole/qwc-permalink-service
     versions:
       - latest-2026-lts
@@ -94,4 +90,22 @@ images:
       - latest-2026-lts
   - image: nginx
     versions:
+      - 1.29
+
+# Groups for summaries.md: one table per group.
+# A version belongs to a group if its tag equals the group name or is listed
+# under `also`. A version may be listed in several groups. Versions that match
+# no group are shown in a trailing "other" table.
+groups:
+  - name: latest-2026-lts
+    also:
+      - latest-4
+      - ubuntu-latest-2026-lts
+      - alpine-latest-2026-lts
+      - 8.11-slim
+      - 1.29
+  - name: latest-2025-lts
+    also:
+      - 3.44
+      - 8.11-slim
       - 1.29

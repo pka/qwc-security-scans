@@ -133,11 +133,48 @@ def docker_hub_url(image: str, version: str) -> str:
     return f"https://hub.docker.com/_/{image}/tags?name={version}"
 
 
-def render_markdown(summaries: list[dict], tables: dict[str, Path]) -> str:
+def group_summaries(summaries: list[dict], groups: list[dict]) -> list[tuple[str, list[dict]]]:
+    """Split summaries into (title, rows) groups according to the `groups` config.
+
+    A summary belongs to a group if its version equals the group name or is
+    listed in the group's `also` list (and may therefore be in several groups).
+    Summaries matching no group are collected in a trailing "other" group.
+    """
+    if not groups:
+        return [("", summaries)]
+
+    result = []
+    used = set()
+    for group in groups:
+        versions = {str(group["name"])} | {str(v) for v in group.get("also") or []}
+        rows = [s for s in summaries if str(s["version"]) in versions]
+        used.update(id(s) for s in rows)
+        result.append((str(group["name"]), rows))
+
+    other = [s for s in summaries if id(s) not in used]
+    if other:
+        result.append(("other", other))
+    return result
+
+
+def render_markdown(
+    summaries: list[dict], tables: dict[str, Path], groups: list[dict] | None = None
+) -> str:
     legend = " · ".join(f"{icon} {name}" for name, icon in SEVERITY_ICONS.items())
     lines = ["# Vulnerability Summary", "", legend, ""]
 
-    lines += [
+    for title, rows in group_summaries(summaries, groups or []):
+        if title:
+            lines += [f"## {title}", ""]
+        lines += render_table(rows, tables)
+        lines.append("")
+
+    lines += [f"[{SUMMARY_FILE.name}]({SUMMARY_FILE.name})", ""]
+    return "\n".join(lines)
+
+
+def render_table(summaries: list[dict], tables: dict[str, Path]) -> list[str]:
+    lines = [
         "| Image | Version | Max severity | Critical | High | Medium | Low | Total | Scanned | Details |",
         "|---|---|:---:|---:|---:|---:|---:|---:|---|---|",
     ]
@@ -156,10 +193,7 @@ def render_markdown(summaries: list[dict], tables: dict[str, Path]) -> str:
             f"| {counts['medium']} | {counts['low']} | {s['total']} "
             f"| {format_timestamp(s['scanned_at'])} | {details} |"
         )
-    lines.append("")
-    lines += [f"[{SUMMARY_FILE.name}]({SUMMARY_FILE.name})", ""]
-
-    return "\n".join(lines)
+    return lines
 
 
 def report_path(url: str) -> Path:
@@ -262,7 +296,7 @@ def main() -> int:
         SUMMARY_FILE.write_text(json.dumps(summaries, indent=2, ensure_ascii=False))
         print(f"Wrote {len(summaries)} summaries -> {SUMMARY_FILE}")
 
-    MARKDOWN_FILE.write_text(render_markdown(summaries, tables))
+    MARKDOWN_FILE.write_text(render_markdown(summaries, tables, config.get("groups")))
     print(f"Wrote markdown summary -> {MARKDOWN_FILE}")
 
     return 1 if failed else 0
