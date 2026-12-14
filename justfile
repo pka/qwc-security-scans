@@ -10,6 +10,9 @@ summary:
 query image="sourcepole/qwc-uwsgi-base" version="ubuntu-latest":
     jq -r '.[] | select(.image == "{{ image }}" and .version == "{{ version }}") | .max_severity' reports/summaries.json
 
+md:
+    uv run scan.py --markdown-only
+
 html:
     pandoc reports/summaries.md --standalone --metadata pagetitle="Vulnerability Summary" -o reports/summaries.html
 

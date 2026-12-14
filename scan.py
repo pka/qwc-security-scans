@@ -1,4 +1,5 @@
 import argparse
+import html
 import re
 import json
 import subprocess
@@ -23,6 +24,9 @@ SEVERITY_ICONS = {
 }
 
 
+SEVERITIES = ("CRITICAL", "HIGH", "MEDIUM", "LOW")
+
+
 def error_summary(error: str) -> dict:
     return {
         "max_severity": "ERROR",
@@ -33,6 +37,7 @@ def error_summary(error: str) -> dict:
         "medium": 0,
         "low": 0,
         "total": 0,
+        "packages": {severity: [] for severity in SEVERITIES},
         "findings": [],
         "error": error,
     }
@@ -46,6 +51,7 @@ def summarize(report_file: Path) -> dict:
     medium = 0
     low = 0
     findings = []
+    packages = {severity: set() for severity in SEVERITIES}
 
     for result in report.get("Results", []):
         for vuln in result.get("Vulnerabilities", []) or []:
@@ -59,6 +65,9 @@ def summarize(report_file: Path) -> dict:
                 medium += 1
             elif severity == "LOW":
                 low += 1
+
+            if severity in packages and vuln.get("PkgName"):
+                packages[severity].add(vuln["PkgName"])
 
             findings.append({
                 "Severity": severity,
@@ -96,12 +105,21 @@ def summarize(report_file: Path) -> dict:
         "medium": medium,
         "low": low,
         "total": total,
+        "packages": {severity: sorted(names) for severity, names in packages.items()},
         "findings": findings,
     }
 
 
 def md_escape(value) -> str:
     return str(value or "").replace("|", "\\|").replace("\n", " ")
+
+
+def count_with_tooltip(count: int, packages: list[str]) -> str:
+    """Table cell with the count, followed by an info icon listing the packages on hover."""
+    if not count or not packages:
+        return str(count)
+    tooltip = html.escape(", ".join(packages), quote=True).replace("|", "&#124;")
+    return f'{count} <span title="{tooltip}">ⓘ</span>'
 
 
 def format_timestamp(value: str | None) -> str:
@@ -126,11 +144,16 @@ def render_markdown(summaries: list[dict], tables: dict[str, Path]) -> str:
     for s in summaries:
         table = tables.get(f"{s['image']}:{s['version']}")
         details = f"[report]({table.name})" if table else "–"
+        pkgs = s.get("packages", {})
+        counts = {
+            key: count_with_tooltip(s[key], pkgs.get(key.upper(), []))
+            for key in ("critical", "high", "medium", "low")
+        }
         lines.append(
             f"| {md_escape(s['name'])} "
             f"| [{md_escape(s['version'])}]({docker_hub_url(s['image'], s['version'])}) "
-            f"| {SEVERITY_ICONS.get(s['max_severity'], s['max_severity'])} | {s['critical']} | {s['high']} "
-            f"| {s['medium']} | {s['low']} | {s['total']} "
+            f"| {SEVERITY_ICONS.get(s['max_severity'], s['max_severity'])} | {counts['critical']} | {counts['high']} "
+            f"| {counts['medium']} | {counts['low']} | {s['total']} "
             f"| {format_timestamp(s['scanned_at'])} | {details} |"
         )
     lines.append("")
@@ -182,6 +205,12 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="skip trivy and summarize the existing JSON reports only",
     )
+    parser.add_argument(
+        "--markdown-only",
+        action="store_true",
+        help="only (re)create summaries.md from the existing JSON reports; "
+             "does not run trivy and does not write summaries.json or HTML reports",
+    )
     return parser.parse_args()
 
 
@@ -199,7 +228,7 @@ def main() -> int:
         for version in image.get("versions") or []:
             url = f"{image['image']}:{version}"
             report = report_path(url)
-            if args.no_scan:
+            if args.no_scan or args.markdown_only:
                 if report.exists():
                     summary = summarize(report)
                 else:
@@ -212,7 +241,12 @@ def main() -> int:
                 failed = True
                 summary = error_summary("trivy scan failed")
             if "error" not in summary:
-                table = write_table(url, report)
+                if args.markdown_only:
+                    # link HTML reports from a previous run, if there are any
+                    table = report.with_suffix(".html")
+                    table = table if table.exists() else None
+                else:
+                    table = write_table(url, report)
                 if table:
                     tables[url] = table
             summaries.append(
@@ -224,8 +258,9 @@ def main() -> int:
                 }
             )
 
-    SUMMARY_FILE.write_text(json.dumps(summaries, indent=2, ensure_ascii=False))
-    print(f"Wrote {len(summaries)} summaries -> {SUMMARY_FILE}")
+    if not args.markdown_only:
+        SUMMARY_FILE.write_text(json.dumps(summaries, indent=2, ensure_ascii=False))
+        print(f"Wrote {len(summaries)} summaries -> {SUMMARY_FILE}")
 
     MARKDOWN_FILE.write_text(render_markdown(summaries, tables))
     print(f"Wrote markdown summary -> {MARKDOWN_FILE}")
