@@ -14,8 +14,8 @@ md:
     uv run scan.py --markdown-only
 
 publish:
-    cp reports/summaries.md docs/index.md
     mkdir -p docs/reports
+    cp reports/summaries.md docs/index.md
     cp reports/*.html docs/reports/
     cp reports/summaries.json docs/reports/summaries.json
 
