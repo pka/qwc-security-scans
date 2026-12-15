@@ -5,6 +5,9 @@ on:
   pull_request:
   workflow_dispatch:
 
+  schedule:
+    - cron: "4 4 * * *" # Daily on 04:04 UTC
+
 env:
   TRIVY_VERSION: v0.77.0
 
