@@ -163,7 +163,7 @@ def render_markdown(
     summaries: list[dict], tables: dict[str, Path], groups: list[dict] | None = None
 ) -> str:
     legend = " · ".join(f"{icon} {name}" for name, icon in SEVERITY_ICONS.items())
-    lines = ["# Vulnerability Summary", "", legend, ""]
+    lines = ["# QWC Image Scan Results", "", legend, ""]
 
     for title, rows in group_summaries(summaries, groups or []):
         if title:
