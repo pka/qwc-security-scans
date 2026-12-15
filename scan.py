@@ -33,6 +33,7 @@ def error_summary(error: str) -> dict:
     return {
         "max_severity": "ERROR",
         "scanned_at": None,
+        "created_at": None,
         "critical": 0,
         "high": 0,
         "warn": 0,
@@ -45,8 +46,37 @@ def error_summary(error: str) -> dict:
     }
 
 
-def summarize(report_file: Path) -> dict:
+def get_image_created_at(url: str) -> str | None:
+    """Creation timestamp of a Docker image (RFC 3339), or None if unavailable.
+
+    Uses the local Docker image and pulls it first if it is not available yet.
+    """
+    inspect = ["docker", "image", "inspect", "--format", "{{.Created}}", url]
+    try:
+        result = subprocess.run(inspect, capture_output=True, text=True)
+        if result.returncode != 0:
+            subprocess.run(["docker", "pull", "--quiet", url], capture_output=True)
+            result = subprocess.run(inspect, capture_output=True, text=True)
+    except FileNotFoundError:
+        print("docker not found, cannot get image creation date", file=sys.stderr)
+        return None
+    if result.returncode != 0:
+        print(f"Could not get creation date of {url}", file=sys.stderr)
+        return None
+    return result.stdout.strip() or None
+
+
+def summarize(report_file: Path, image_created_at: str | None = None) -> dict:
+    """Summarize a trivy JSON report.
+
+    image_created_at: creation date of the Docker image; if not given, the
+    date stored in the trivy report (image config) is used.
+    """
     report = json.loads(report_file.read_text())
+    if not image_created_at:
+        image_created_at = (
+            (report.get("Metadata") or {}).get("ImageConfig", {}).get("created")
+        )
 
     critical = 0
     high = 0
@@ -101,6 +131,7 @@ def summarize(report_file: Path) -> dict:
     return {
         "max_severity": max_severity,
         "scanned_at": report.get("CreatedAt"),
+        "created_at": image_created_at,
         "critical": critical,
         "high": high,
         "warn": warn,
@@ -177,8 +208,8 @@ def render_markdown(
 
 def render_table(summaries: list[dict], tables: dict[str, Path]) -> list[str]:
     lines = [
-        "| Image | Version | Max severity | Critical | High | Medium | Low | Total | Scanned | Details |",
-        "|---|---|:---:|---:|---:|---:|---:|---:|---|---|",
+        "| Image | Version | Max severity | Critical | High | Medium | Low | Created | Scanned | Details |",
+        "|---|---|:---:|---:|---:|---:|---:|---|---|---|",
     ]
     for s in summaries:
         table = tables.get(f"{s['image']}:{s['version']}")
@@ -192,7 +223,8 @@ def render_table(summaries: list[dict], tables: dict[str, Path]) -> list[str]:
             f"| {md_escape(s['name'])} "
             f"| [{md_escape(s['version'])}]({docker_hub_url(s['image'], s['version'])}) "
             f"| {SEVERITY_ICONS.get(s['max_severity'], s['max_severity'])} | {counts['critical']} | {counts['high']} "
-            f"| {counts['medium']} | {counts['low']} | {s['total']} "
+            f"| {counts['medium']} | {counts['low']} "
+            f"| {format_timestamp(s.get('created_at'))} "
             f"| {format_timestamp(s['scanned_at'])} | {details} |"
         )
     return lines
@@ -272,7 +304,7 @@ def main() -> int:
                     failed = True
                     summary = error_summary("report not found")
             elif scan(url):
-                summary = summarize(report)
+                summary = summarize(report, get_image_created_at(url))
             else:
                 failed = True
                 summary = error_summary("trivy scan failed")
