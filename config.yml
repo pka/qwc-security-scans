@@ -56,7 +56,6 @@ images:
       - latest-2025-lts
   - image: sourcepole/qwc-feature-info-service
     versions:
-      - latest
       - latest-2026-lts
       - latest-2025-lts
   - image: sourcepole/qwc-fulltext-search-service
@@ -69,7 +68,6 @@ images:
       - 8.11-slim
   - image: sourcepole/qwc-legend-service
     versions:
-      - latest
       - latest-2026-lts
       - latest-2025-lts
   - image: sourcepole/qwc-mapinfo-service
@@ -89,7 +87,6 @@ images:
       - latest-2025-lts
   - image: sourcepole/qwc-print-service
     versions:
-      - latest
       - latest-2026-lts
       - latest-2025-lts
   - image: docker.io/sourcepole/qwc-3d-tile-info-service
