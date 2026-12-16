@@ -2,7 +2,6 @@ name: Scan images and publish
 
 on:
   push:
-  pull_request:
   workflow_dispatch:
 
   schedule:
@@ -37,8 +36,6 @@ jobs:
 
   create-pages:
     needs: scan
-    # only on push to default branch
-    if: github.event_name == 'push' && github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     permissions:
       pages: write
