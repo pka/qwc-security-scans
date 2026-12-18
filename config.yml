@@ -113,15 +113,17 @@ images:
 groups:
   - name: latest
     also:
+      - ubuntu-latest
+      - alpine-latest
       - latest-4
       - 8.11-slim
       - 1.29
   - name: latest-2026-lts
     also:
-      - latest-4
-      - latest-ltr
       - ubuntu-latest-2026-lts
       - alpine-latest-2026-lts
+      - latest-4
+      - latest-ltr
       - 8.11-slim
       - 1.29
   - name: latest-2025-lts
